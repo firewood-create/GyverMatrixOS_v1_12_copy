@@ -22,12 +22,13 @@ uint16_t speed = 20; // speed is set dynamically once we've started up
 uint16_t scale = 30; // scale is set dynamically once we've started up
 
 // This is the array that we keep our computed noise values in
+// ВАЖНО: шум рассчитывается только для реальной высоты матрицы (HEIGHT),
+// а не для ширины! Иначе на Mega 2560 (SRAM 8 КБ) массив не помещается.
+// Массив noise[HEIGHT][WIDTH]: строки - координата Y (0..HEIGHT-1), столбцы - X (0..WIDTH-1).
+#define NOISE_ROWS HEIGHT               // строки массива шума (по высоте матрицы)
+#define NOISE_COLS WIDTH                // столбцы массива шума (по ширине матрицы)
 #define MAX_DIMENSION (max(WIDTH, HEIGHT))
-#if (WIDTH > HEIGHT)
-uint8_t noise[WIDTH][WIDTH];
-#else
-uint8_t noise[HEIGHT][HEIGHT];
-#endif
+uint8_t noise[NOISE_ROWS][NOISE_COLS];
 
 CRGBPalette16 currentPalette( PartyColors_p );
 uint8_t colorLoop = 1;
@@ -42,7 +43,7 @@ void madnessNoise() {
   fillnoise8();
   for (int i = 0; i < WIDTH; i++) {
     for (int j = 0; j < HEIGHT; j++) {
-      CRGB thisColor = CHSV(noise[j][i], 255, noise[i][j]);
+      CRGB thisColor = CHSV(noise[j][i], 255, noise[j][i]);   // bri = шум в точке (i,j)
       drawPixelXY(i, j, thisColor);   //leds[getPixelNumber(i, j)] = CHSV(noise[j][i], 255, noise[i][j]);
 
       // You can also explore other ways to constrain the hue used, like below
@@ -137,10 +138,10 @@ void fillNoiseLED() {
   if ( speed < 50) {
     dataSmoothing = 200 - (speed * 4);
   }
-  for (int i = 0; i < MAX_DIMENSION; i++) {
-    int ioffset = scale * i;
-    for (int j = 0; j < MAX_DIMENSION; j++) {
-      int joffset = scale * j;
+  for (int j = 0; j < NOISE_ROWS; j++) {          // Y (строки массива шума)
+    int joffset = scale * j;
+    for (int i = 0; i < NOISE_COLS; i++) {        // X (столбцы массива шума)
+      int ioffset = scale * i;
 
       uint8_t data = inoise8(x + ioffset, y + joffset, z);
 
@@ -148,12 +149,12 @@ void fillNoiseLED() {
       data = qadd8(data, scale8(data, 39));
 
       if ( dataSmoothing ) {
-        uint8_t olddata = noise[i][j];
+        uint8_t olddata = noise[j][i];
         uint8_t newdata = scale8( olddata, dataSmoothing) + scale8( data, 256 - dataSmoothing);
         data = newdata;
       }
 
-      noise[i][j] = data;
+      noise[j][i] = data;
     }
   }
   z += speed;
@@ -165,7 +166,7 @@ void fillNoiseLED() {
   for (int i = 0; i < WIDTH; i++) {
     for (int j = 0; j < HEIGHT; j++) {
       uint8_t index = noise[j][i];
-      uint8_t bri =   noise[i][j];
+      uint8_t bri =   noise[j][i];
       // if this palette is a 'loop', add a slowly-changing base value
       if ( colorLoop) {
         index += ihue;
@@ -185,11 +186,11 @@ void fillNoiseLED() {
 }
 
 void fillnoise8() {
-  for (int i = 0; i < MAX_DIMENSION; i++) {
-    int ioffset = scale * i;
-    for (int j = 0; j < MAX_DIMENSION; j++) {
-      int joffset = scale * j;
-      noise[i][j] = inoise8(x + ioffset, y + joffset, z);
+  for (int j = 0; j < NOISE_ROWS; j++) {          // Y
+    int joffset = scale * j;
+    for (int i = 0; i < NOISE_COLS; i++) {        // X
+      int ioffset = scale * i;
+      noise[j][i] = inoise8(x + ioffset, y + joffset, z);
     }
   }
   z += speed;
