@@ -140,6 +140,16 @@ int AUTOPLAY_PERIOD = 10;     // время между авто сменой р�
 
 #include "FastLED.h"
 CRGB leds[NUM_LEDS];
+
+// Проверка статической памяти (на MEGA2560 SRAM = 8192 байт):
+// leds[] занимает NUM_LEDS*3 байт, массив шума noise[] - HEIGHT*WIDTH байт.
+#if (MCU_TYPE == 0)
+#define SRAM_SIZE 8192
+#define _STATIC_RAM_USED (NUM_LEDS * 3 + WIDTH * HEIGHT * SEGMENTS * USE_NOISE_EFFECTS)
+static_assert(_STATIC_RAM_USED < SRAM_SIZE - 1200,
+              "Не хватает SRAM! Уменьшите WIDTH/HEIGHT или отключите USE_NOISE_EFFECTS.");
+#endif
+
 String runningText = "";
 
 static const byte maxDim = max(WIDTH, HEIGHT);
